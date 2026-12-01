@@ -64,11 +64,50 @@ jobs:
       - name: Keep the quarantine exceptions of uv.lock through the release
         run: python3 scripts/quarantine.py from-lock
 
+      # semantic-release makes the release commit and its tag here, and pushes nothing: its own two pushes (the commit,
+      # then the tag) have left releases half done, GitHub refusing the tag ("missing necessary objects") for the
+      # commit it had just taken. The next step sends both in one push, and the one after makes the GitHub release.
       - name: Python Semantic Release
         id: release
         uses: python-semantic-release/python-semantic-release@v10
         with:
           github_token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          push: "false"
+          vcs_release: "false"
+
+      # Atomic: the commit and the tag land together or not at all. Never forced: if main moved since the tested
+      # commit, the push is refused and nothing of the release is on GitHub; re-running the job releases again.
+      - name: Push the release commit and its tag together
+        if: steps.release.outputs.released == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          for attempt in 1 2 3; do
+            if git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "refs/tags/$TAG"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Push $attempt of 3 failed, trying again in $((attempt * 10)) s"
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "Neither the release commit nor $TAG reached GitHub"
+          exit 1
+
+      # As semantic-release would have made it: titled with the tag, with its release notes
+      - name: Publish the GitHub release
+        if: steps.release.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          NOTES: ${{ steps.release.outputs.release_notes }}
+          PRERELEASE: ${{ steps.release.outputs.is_prerelease }}
+        run: |
+          flags=(--verify-tag --title "$TAG" --notes "$NOTES")
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" "${flags[@]}"
 
       - name: Build package
         if: steps.release.outputs.released == 'true'

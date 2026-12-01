@@ -248,6 +248,8 @@ repositories). A ruleset that requires pull requests on `main` must list the app
 repositories and outside the organisation, the job's own `GITHUB_TOKEN` pushes them, which works only where `main` takes
 direct pushes. The app's pushes start workflows, so its commits carry `[skip ci]`.
 
+The release commit and its tag go up in one atomic push, so they land together or not at all: a release whose push fails leaves nothing on GitHub, and re-running the release job releases again.
+
 Never edit the version number by hand: it lives only in `pyproject.toml` and is read at runtime via
 `importlib.metadata` (`process_dcm.__version__`). `CHANGELOG.md` is regenerated at every release, so don't edit it
 either; the changelog kept by commitizen up to v0.10.0 is preserved in [CHANGELOG-pre-1.0.0.md](CHANGELOG-pre-1.0.0.md).

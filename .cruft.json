@@ -1,6 +1,6 @@
 {
   "template": "https://github.com/eye2Gene/e2g-pypkg",
-  "commit": "b787c81f031d3a63b0a9895c2898ece4e68510c7",
+  "commit": "e04046e655747773e151316c8aa4983f0032fc7c",
   "skip": [
     "LICENSE",
     "tests/test_process_dcm.py"
@@ -19,7 +19,7 @@
         "AGENTS.md"
       ],
       "_template": "https://github.com/eye2Gene/e2g-pypkg",
-      "_commit": "b787c81f031d3a63b0a9895c2898ece4e68510c7"
+      "_commit": "e04046e655747773e151316c8aa4983f0032fc7c"
     }
   },
   "checkout": null
