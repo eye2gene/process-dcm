@@ -186,10 +186,11 @@ just ci       # check only, what CI runs
 just qa-all   # qa + tests
 ```
 
-Upgrade the dependencies:
+Upgrade the dependencies, all of them or only the packages named:
 
 ```bash
 just up
+just up filelock
 ```
 
 Dependencies are locked with a 7-day quarantine: a PyPI release is ignored until it is 7 days old. When `uv audit` reports a vulnerability whose fix is younger than that, let that one fix in early, for every Eye2Gene project at once:
@@ -248,7 +249,7 @@ repositories). A ruleset that requires pull requests on `main` must list the app
 repositories and outside the organisation, the job's own `GITHUB_TOKEN` pushes them, which works only where `main` takes
 direct pushes. The app's pushes start workflows, so its commits carry `[skip ci]`.
 
-The release commit and its tag go up in one atomic push, so they land together or not at all: a release whose push fails leaves nothing on GitHub, and re-running the release job releases again.
+The package is built before the release commit and its tag are pushed, and they go up in one atomic push, so they land together or not at all: a release whose build or push fails leaves nothing on GitHub, and re-running the release job releases again. When the push went through but publishing failed (the GitHub release, its assets or PyPI), re-running the job finds the tag it pushed and finishes publishing from it: semantic-release releases nothing new, and the steps that publish skip what is done already.
 
 Never edit the version number by hand: it lives only in `pyproject.toml` and is read at runtime via
 `importlib.metadata` (`process_dcm.__version__`). `CHANGELOG.md` is regenerated at every release, so don't edit it

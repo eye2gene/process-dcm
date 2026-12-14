@@ -41,11 +41,11 @@ qa-all:
     just qa
     just test
 
-# Upgrade the project library and build it, with the quarantine exceptions shared by every Eye2Gene project; drops audit exceptions that cover nothing any more
-up *ARGS:
-    @echo "Upgrading with {{ ARGS }}"
+# Upgrade the project library and build it, with the quarantine exceptions shared by every Eye2Gene project; drops audit exceptions that cover nothing any more. `just up` moves every package, `just up <package>...` only those named
+up *PACKAGES:
+    @if [ "$#" -eq 0 ]; then echo "Upgrading every package"; else echo "Upgrading only: $*"; fi
     uv run --no-project scripts/quarantine.py sync
-    uv lock --exclude-newer "7 days" -U {{ ARGS }}
+    @if [ "$#" -eq 0 ]; then set -- -U; else for name in "$@"; do set -- "$@" -P "$name"; shift; done; fi; set -x; uv lock --exclude-newer "7 days" "$@"
     uv run --no-project scripts/quarantine.py check
     uv run --no-project scripts/quarantine.py audit --prune
     uv sync --exclude-newer "7 days" --all-extras
@@ -67,15 +67,15 @@ allow PACKAGE *ARGS:
 # Run all the tests, but allow for arguments to be passed. Coverage is measured on src/ and tests/, so the report
 # lists test code that never ran, but the floor (fail_under in pyproject.toml) applies to src/ alone
 test *ARGS:
-    @echo "Running with arg: {{ ARGS }}"
-    uv run pytest {{ ARGS }}
+    @echo "Running with arg: $*"
+    uv run pytest "$@"
     uv run coverage xml --include='src/*' --fail-under=0 -q
     @total=$(uv run coverage report --include='src/*' --format=total); rc=$?; echo "src/ coverage: $total% (floor: fail_under in pyproject.toml)"; exit $rc
 
 # Run all the tests, but on failure, drop into the debugger (sequential: -n0 required for pdb)
 pdb *ARGS:
-    @echo "Running with arg: {{ ARGS }}"
-    uv run pytest --pdb --maxfail=10 -n0 {{ ARGS }}
+    @echo "Running with arg: $*"
+    uv run pytest --pdb --maxfail=10 -n0 "$@"
 
 # Build the project, useful for checking that packaging is correct
 build:
@@ -111,8 +111,9 @@ clean-test:
     rm -fr htmlcov/
     rm -fr .pytest_cache
 
-VERSION := `uv run python -c 'import importlib.metadata as m; print(next((d.version for d in m.distributions() if d.metadata["Name"].lower()=="process-dcm"), "0.0.0.dev0"))'`
+# The lookup runs uv, which syncs the project first: it stays in this recipe, as just evaluates every top-level
+# assignment before any recipe, whether it uses it or not
 
 # Print the current version of the project
 version:
-    @echo "Current version is {{ VERSION }}"
+    @version=$(uv run python -c 'import importlib.metadata as m; print(next((d.version for d in m.distributions() if d.metadata["Name"].lower()=="process-dcm"), "0.0.0.dev0"))') && echo "Current version is $version"
