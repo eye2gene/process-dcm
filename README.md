@@ -110,7 +110,8 @@ process-dcm/
 │   ├── extensions.json         # Recommended VS Code/Kiro extensions
 │   └── settings.json           # Editor settings (Ruff, pytest, etc.)
 ├── scripts/
-│   └── quarantine.py           # just up / just allow: the quarantine exceptions shared org-wide
+│   ├── quarantine.py           # just up / just allow: the quarantine exceptions shared org-wide
+│   └── quarantine.py.lock      # its lock, which uv needs to run it under UV_LOCKED=1 (CI)
 ├── src/
 │   └── process_dcm/
 │       ├── __init__.py         # Package version via importlib.metadata
