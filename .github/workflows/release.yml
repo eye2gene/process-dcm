@@ -66,6 +66,31 @@ jobs:
       - name: Keep the quarantine exceptions of uv.lock through the release
         run: python3 scripts/quarantine.py from-lock
 
+      # semantic-release 10 files every commit it reads after the last release's under that release. git gives it the
+      # earlier commits of a branch that took in main after a release only then, so they were in no notes
+      # (python-semantic-release issue 1513). While it runs, the new commits that start from before the last release
+      # are read as if they started from it (git replace, in this clone only: no commit changes), so all come first.
+      # Changes nothing once that issue is fixed: then delete this step and "Read the history as it is again".
+      - name: Read the commits since the last release before it
+        run: |
+          # The highest version main contains, as semantic-release takes it: not always the nearest tag
+          last="$(git -c versionsort.suffix=- for-each-ref --merged=HEAD --count=1 --sort=-version:refname \
+            --format='%(refname)' 'refs/tags/v[0-9]*.[0-9]*.[0-9]*')"
+          if [ -z "$last" ]; then exit 0; fi
+          base="$(git rev-parse "$last^{commit}")"
+          new="$(git rev-list "$base..HEAD")"
+          for commit in $new; do
+            parents="$(git rev-parse "$commit^@")"
+            # How many of its parents come after the release, or are it. grep ends with 1 for none; any other error
+            # stops the job here, before anything is pushed
+            after="$(grep -cxF "$parents" <<< "$base"$'\n'"$new" || [ $? -eq 1 ])"
+            if [ "$after" = 0 ]; then
+              # In place of its first parent only: semantic-release passes over merges, so a merge must stay one
+              git replace --graft "$commit" "$base" $(tail -n +2 <<< "$parents") ||
+                echo "::warning::The release notes may miss commits before $commit"
+            fi
+          done
+
       # semantic-release makes the release commit and its tag here, and pushes nothing: its own two pushes (the commit,
       # then the tag) have left releases half done, GitHub refusing the tag ("missing necessary objects") for the
       # commit it had just taken. A later step sends both in one push, and the ones after it publish the release.
@@ -76,6 +101,9 @@ jobs:
           github_token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           push: "false"
           vcs_release: "false"
+
+      - name: Read the history as it is again
+        run: git replace --list | xargs -r git replace --delete
 
       # Re-running a job whose push went through but whose publishing failed: semantic-release finds the version
       # already tagged and releases nothing, but still names the tag. A tag on the release commit of this very tested
