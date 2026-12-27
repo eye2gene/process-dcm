@@ -172,6 +172,15 @@ exclude_commit_patterns = ['^chore: update coverage badge \[skip ci\]$']
 # until = 2027-02-24
 # reason = "a dependency requires Pillow<13, and the advisories are fixed only in 13.0.0"
 
+# GHSA-rr9w-vmjp-9cg9 (Pillow: ImageMath integer division and modulo can trigger a hardware exception) has no fixed
+# release (27 Dec 2026): `just up` and `just allow pillow` have nothing to take. Nothing here calls ImageMath. The
+# audit fails again the day a fix is released below 14, or after `until`; delete this table once the lock holds the fix.
+[[tool.quarantine.audit-exception]]
+package = "pillow"
+below = "14"
+until = 2027-01-22
+reason = "GHSA-rr9w-vmjp-9cg9 has no fixed release, and this package does not call ImageMath"
+
 [tool.ty]
 # All rules are enabled as "error" by default; no need to specify unless overriding.
 
